@@ -64,7 +64,7 @@ const GerarRelatorioScreen = () => {
   const [neutro2, setNeutro2] = useState("");
 
   const gerarPDF = async () => {
-    const logoUrl = "https://i.imgur.com/gFVbJp5.jpeg";
+    const logoUrl = "https://i.imgur.com/wdmqdBr.png";
 
     const htmlContent = `
     <html>
@@ -136,19 +136,18 @@ const GerarRelatorioScreen = () => {
             background-color: #f0f0f0;
           }
         </style>
+
       </head>
       <body>
        <header style="display: flex; align-items: center; justify-content: space-between;">
-  <img src="${logoUrl}" alt="Logo da empresa" style="height: 80px; margin-right: 20px;" />
-  <div style="text-align: left; flex: 1;">
-    <h1 style="margin: 0; font-size: 12px; text-transform: uppercase;">RELATÓRIO TÉCNICO DE TESTE EM BANCADA DIGITAL</h1>
-    <p style="margin: 2px 0;">End: Rua dos Limoeiros, 3725 - Bairro: Jardim Colibri - Dourados-MS</p>
-    <p style="margin: 2px 0;">CNPJ: 35.303.688/0001-63 | Tel: (67) 3421-4800 | Email: hidraulicaecomguinther@gmail.com</p>
-    <p style="margin: 2px 0;"><strong>Data:</strong> ${data} | <strong>O.S B:</strong> ${osB} | <strong>O.S M:</strong> ${osM}</p>
-  </div>
-</header>
-
-
+       <img src="${logoUrl}" alt="Logo da empresa" style="height: 80px; margin-right: 20px;" />
+       <div style="text-align: left; flex: 1;">
+       <h1 style="margin: 0; font-size: 12px; text-transform: uppercase;">RELATÓRIO TÉCNICO DE TESTE EM BANCADA DIGITAL</h1>
+       <p style="margin: 2px 0;">End: Rua dos Limoeiros, 3725 - Bairro: Jardim Colibri - Dourados-MS</p>
+       <p style="margin: 2px 0;">CNPJ: 35.303.688/0001-63 | Tel: (67) 3421-4800 | Email: hidraulicaecomguinther@gmail.com</p>
+       <p style="margin: 2px 0;"><strong>Data:</strong> ${data} | <strong>O.S B:</strong> ${osB} | <strong>O.S M:</strong> ${osM}</p>
+       </div>
+       </header>
 
         <h2>👤Dados do Cliente</h2>
         <table>
