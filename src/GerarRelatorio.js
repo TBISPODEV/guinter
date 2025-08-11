@@ -38,15 +38,16 @@ const GerarRelatorioScreen = () => {
   const [ano, setAno] = useState("");
   const [frota, setFrota] = useState("");
   const [horimetro, setHorimetro] = useState("");
-  const [p1DianteiroDireito, setP1DianteiroDireito] = useState("");
+  const [circuito1, setCircuito1] = useState("");
   const [p1TraseiroEsquerdo, setP1TraseiroEsquerdo] = useState("");
   const [p1CargaNeutro, setP1CargaNeutro] = useState("");
   const [p1Preditiva, setP1Preditiva] = useState("");
   const [p1Eficiencia, setP1Eficiencia] = useState("");
-  const [p2DianteiroEsquerdo, setP2DianteiroEsquerdo] = useState("");
+  const [circuito2, setCircuito2] = useState("");
   const [p2TraseiroDireito, setP2TraseiroDireito] = useState("");
   const [p2CargaNeutro, setP2CargaNeutro] = useState("");
-  const [p2Preditiva, setP2Preditiva] = useState("");
+  const [eficiencia1, setEficiencia1] = useState("");
+  const [eficiencia2, setEficiencia2] = useState("");
   const [p2Eficiencia, setP2Eficiencia] = useState("");
   const [eficienciaPreditiva, setEficienciaPreditiva] = useState("");
   const [observacoes, setObservacoes] = useState("");
@@ -57,142 +58,159 @@ const GerarRelatorioScreen = () => {
   const [LINHA_B, setLinhaB] =useState("");
   const [carga, setCarga]=useState("");
   const [neutro, setNeutro]=useState("");
-
+  const [LINHA_AB, setLinhaAB] =useState("");
+  const [LINHA_BC, setLinhaBC] =useState("");
+  const [carga2, setCarga2]=useState("");
+  const [neutro2, setNeutro2]=useState("");
   const gerarPDF = async () => {
-    const logoUrl = "../assets/logo.png";
+  const logoUrl = "../assets/logo.png";
 
-    const htmlContent = `
-      <html>
-        <head>
-          <style>
-            @page {
-              margin: 120px 40px 60px 40px;
-            }
-            body {
-              font-family: Arial, sans-serif;
-              font-size: 12px;
-              margin: 0;
-              padding: 0;
-            }
-            header {
-              position: fixed;
-              top: -100px;
-              left: 0;
-              right: 0;
-              height: 100px;
-              text-align: center;
-              border-bottom: 1px solid #000;
-              padding-bottom: 5px;
-            }
-            header img {
-              height: 60px;
-              margin-bottom: 5px;
-            }
-            header h1 {
-              margin: 0;
-              font-size: 16px;
-            }
-            header p {
-              margin: 2px 0;
-              font-size: 12px;
-            }
-            h2 {
-              margin-top: 30px;
-              font-size: 14px;
-              color: #191970;
-            }
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              margin-bottom: 20px;
-            }
-            th, td {
-              border: 1px solid #ccc;
-              padding: 6px;
-              text-align: left;
-            }
-            th {
-              background-color: #f0f0f0;
-            }
-          </style>
-        </head>
-        <body>
-          <header>
-            <img src="${logoUrl}" alt="Logo da Empresa" />
-            <h1>EMPRESA DE MANUTENÇÃO TÉCNICA</h1>
-            <p>Rua Exemplo, 123 - Bairro Industrial - Cidade/UF</p>
-            <p>CNPJ: 00.000.000/0001-00 | Tel: (00) 0000-0000 | Email: contato@empresa.com</p>
-          </header>
+  const htmlContent = `
+    <html>
+      <head>
+        <style>
+          @page {
+            size: A4;
+            margin: 30px;
+          }
 
-          <h2>Informações Gerais</h2>
-          <table>
-            <tr><th>Data</th><td>${data}</td></tr>
-            <tr><th>O.S. B</th><td>${osB}</td></tr>
-            <tr><th>O.S. M</th><td>${osM}</td></tr>
-          </table>
+           body {
+            font-family: Arial,sans-serif;
+            font-size: 10px;
+            margin: 0;
+            padding: 0;
+            color: #000;
+          }
 
-          <h2>Dados do Cliente</h2>
-          <table>
-            <tr><th>Nome</th><td>${cliente}</td></tr>
-            <tr><th>CNPJ/CPF</th><td>${cnpj}</td></tr>
-            <tr><th>Endereço</th><td>${endereco}</td></tr>
-            <tr><th>Telefone</th><td>${telefone}</td></tr>
-            <tr><th>E-mail</th><td>${email}</td></tr>
-          </table>
+          header {
+            text-align: center;
+            border-bottom: 1px solid #000;
+            margin-bottom: 10px;
+            padding-bottom:5px;
+          }
 
-          <h2>Dados do Equipamento</h2>
-          <table>
-            <tr><th>Fabricante</th><td>${fabricante}</td></tr>
-            <tr><th>Modelo</th><td>${modelo}</td></tr>
-            <tr><th>Ano</th><td>${ano}</td></tr>
-            <tr><th>Frota</th><td>${frota}</td></tr>
-            <tr><th>Horímetro</th><td>${horimetro}</td></tr>
-          </table>
+          header h1 {
+            margin: 4px 0;
+            font-size: 12px;
+            text-transform:uppercase;
+          }
 
-          <h2>Aferições e Regulagens</h2>
-          <table>
-            <tr>
-              <th>Circuito</th>
-              <th>Motor 1</th>
-              <th>Motor 2</th>
-              <th>Carga Neutro</th>
-              <th>Preditiva</th>
-              <th>Eficiência</th>
-            </tr>
-            <tr>
-              <td>P1</td>
-              <td>${p1DianteiroDireito}</td>
-              <td>${p1TraseiroEsquerdo}</td>
-              <td>${p1CargaNeutro}</td>
-              <td>${p1Preditiva}</td>
-              <td>${p1Eficiencia}%</td>
-            </tr>
-            <tr>
-              <td>P2</td>
-              <td>${p2DianteiroEsquerdo}</td>
-              <td>${p2TraseiroDireito}</td>
-              <td>${p2CargaNeutro}</td>
-              <td>${p2Preditiva}</td>
-              <td>${p2Eficiencia}%</td>
-            </tr>
-          </table>
+          header p {
+            margin: 2px 0;
+          }
 
-          <h2>Diagnóstico</h2>
-          <table>
-            <tr><th>Eficiência Preditiva</th><td>${eficienciaPreditiva}</td></tr>
-            <tr><th>Observações</th><td>${observacoes}</td></tr>
-            <tr><th>Conclusões</th><td>${conclusoes}</td></tr>
-          </table>
+          .data {
+            margin-top: 5px;
+            font-weight: bold;
+          }
+          .os1 {
+            margin-top: 5px;
+            font-weight: bold;
+          }
+          .os2 {
+            margin-top: 5px;
+            font-weight: bold;
 
-          <h2>Responsável Técnico</h2>
-          <table>
-            <tr><th>Mecânico Responsável</th><td>${mecanico}</td></tr>
-            <tr><th>Responsável Técnico</th><td>${responsavelTecnico}</td></tr>
-          </table>
-        </body>
-      </html>
-    `;
+          }
 
+          h2 {
+            margin: 10px 0 5px;
+            font-size: 18px;
+            color: #191970;
+          }
+
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+          }
+
+          th, td {
+            border: 1px solid #ccc;
+            padding: 3px;
+            text-align: left;
+          }
+
+          th {
+            background-color: #f0f0f0;
+          }
+        </style>
+      </head>
+      <body>
+        <header>
+          <h1>RELATÓRIO TÉCNICO DE TESTE EM BAMCADA DIGITAL</h1>
+          <p>End:Rua dos Limoeiros,3725 - Bairro:Jardim Colibri - Dourados-MS
+          <p>CNPJ: 35.303.688/0001-63 | Tel: (67) 3421-4800 | Email:hidraulicaecomguinther@gmail.com</p>
+          <span class="data">Data:${data}</span>
+          <span class="os1">O.S B:${osB}</span>
+          <span class="os2">O.S M:${osM}</span>
+        </header>
+
+
+        <h2>👤Dados do Cliente</h2>
+        <table>
+          <tr><th>Nome:</th><td>${cliente}</td></tr>
+          <tr><th>CNPJ/CPF:</th><td>${cnpj}</td></tr>
+          <tr><th>Endereço:</th><td>${endereco}</td></tr>
+          <tr><th>Telefone:</th><td>${telefone}</td></tr>
+          <tr><th>E-mail:</th><td>${email}</td></tr>
+        </table>
+
+        <h2>🛠️Dados do Equipamento</h2>
+        <table>
+          <tr><th>Fabricante:</th><td>${fabricante}</td></tr>
+          <tr><th>Modelo:</th><td>${modelo}</td></tr>
+          <tr><th>Ano:</th><td>${ano}</td></tr>
+          <tr><th>Frota:</th><td>${frota}</td></tr>
+          <tr><th>Horímetro:</th><td>${horimetro}</td></tr>
+        </table>
+
+        <h2>🔧Aferições e Regulagens</h2>
+        <table>
+          <tr>
+            <th>Circuito</th>
+            <th>Peça</th>
+            <th>Linha (A)</th>
+            <th>Linha (B)</th>
+            <th>Neutro</th>
+            <th>Carga</th>
+            <th>Eficiência</th>
+          </tr>
+          <tr>
+            <td>P1</td>
+            <td>${circuito1}</td>
+            <td>${LINHA_A}</td>
+            <td>${LINHA_B}</td>
+            <td>${neutro}</td>
+            <td>${carga}</td>
+            <td>${eficiencia1}%</td>
+          </tr>
+          <tr>
+            <td>P2</td>
+            <td>${circuito2}</td>
+            <td>${LINHA_AB}</td>
+            <td>${LINHA_BC}</td>
+            <td>${neutro2}</td>
+            <td>${carga2}</td>
+            <td>${eficiencia2}%</td>
+          </tr>
+        </table>
+
+        <h2>🧠Diagnóstico</h2>
+        <table>
+          <tr><th>Eficiência Preditiva:</th><td>${eficienciaPreditiva}</td></tr>
+          <tr><th>Observações:</th><td>${observacoes}</td></tr>
+          <tr><th>Conclusões:</th><td>${conclusoes}</td></tr>
+        </table>
+
+        <h2>👨‍🔧Responsável Técnico</h2>
+        <table>
+          <tr><th>Mecânico Responsável:</th><td>${mecanico}</td></tr>
+          <tr><th>Responsável Técnico:</th><td>${responsavelTecnico}</td></tr>
+        </table>
+      </body>
+    </html>
+  `;
     const { uri } = await Print.printToFileAsync({ html: htmlContent });
     await Sharing.shareAsync(uri);
   };
@@ -257,8 +275,8 @@ const GerarRelatorioScreen = () => {
       {renderInput("Frota", frota, setFrota, false, "numeric")}
       {renderInput("Horímetro", horimetro, setHorimetro, false, "numeric")}
 
-      <Text style={styles.section}>🔧 Aferições e Regulagens</Text>
-      {renderPicker("Circuito - P1",p1DianteiroDireito, setP1DianteiroDireito,
+      <Text style={styles.section}>🔧 Aferição das pressões</Text>
+      {renderPicker("Circuito - P1",circuito1, setCircuito1,
         ["Bomba Transmissão Primária", "Motor Dianteiro:Esquerdo","Motor Dianteiro:Direito","Motor Traseiro:Esquerdo","Motor Traseiro:Direito"]
       )}
         
@@ -266,13 +284,20 @@ const GerarRelatorioScreen = () => {
         {renderInput("Linha (B)", LINHA_B,setLinhaB,false, "numeric")}
         {renderInput("Carga", carga, setCarga)}
         {renderPicker("Neutro", neutro, setNeutro,["Sim","Não"])}
-        {renderInput("Preditiva", p2Preditiva, setP2Preditiva)}
+        {renderInput("Eficiência (%)", eficiencia1, setEficiencia1,false, "numeric")}
 
-      {renderPicker("Circuito -P2", p2DianteiroEsquerdo, setP2DianteiroEsquerdo,["Bomba Transmissão Primária", "Motor Dianteiro:Esquerdo","Motor Dianteiro:Direito","Motor Traseiro:Esquerdo","Motor Traseiro:Direito"])}
+      {renderPicker("Circuito -P2", circuito2, setCircuito2,["Bomba Transmissão Primária", "Motor Dianteiro:Esquerdo","Motor Dianteiro:Direito","Motor Traseiro:Esquerdo","Motor Traseiro:Direito"])}
+
+        {renderInput("Linha (A)", LINHA_AB,setLinhaAB,false, "numeric")}
+        {renderInput("Linha (B)", LINHA_BC,setLinhaBC,false, "numeric")}
+        {renderInput("Carga", carga2, setCarga2)}
+        {renderPicker("Neutro", neutro2, setNeutro2,["Sim","Não"])}
+        {renderInput("Eficiência (%)", eficiencia2, setEficiencia2,false, "numeric")}
+
+
 
       
-      {renderInput("Preditiva", p2Preditiva, setP2Preditiva)}
-      {renderInput("P2 - Eficiência (%)", p2Eficiencia, setP2Eficiencia)}
+ 
 
       <Text style={styles.section}>🧠 Diagnóstico</Text>
       {renderInput("Eficiência Preditiva", eficienciaPreditiva, setEficienciaPreditiva)}
@@ -308,7 +333,7 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   input: {
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: "#ccc",
     borderRadius: 6,
     padding: 10,
@@ -320,7 +345,7 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   pickerContainer: {
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: "#ccc",
     borderRadius: 6,
     marginBottom: 12,
@@ -330,6 +355,7 @@ const styles = StyleSheet.create({
     height: 50,
     width: "100%",
   },
+  
   button: {
     backgroundColor: "#191970",
     padding: 15,
