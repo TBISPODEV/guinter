@@ -54,18 +54,19 @@ const GerarRelatorioScreen = () => {
   const [conclusoes, setConclusoes] = useState("");
   const [mecanico, setMecanico] = useState("");
   const [responsavelTecnico, setResponsavelTecnico] = useState("");
-  const [LINHA_A, setLinhaA] =useState("");
-  const [LINHA_B, setLinhaB] =useState("");
-  const [carga, setCarga]=useState("");
-  const [neutro, setNeutro]=useState("");
-  const [LINHA_AB, setLinhaAB] =useState("");
-  const [LINHA_BC, setLinhaBC] =useState("");
-  const [carga2, setCarga2]=useState("");
-  const [neutro2, setNeutro2]=useState("");
-  const gerarPDF = async () => {
-  const logoUrl = "../assets/logo.png";
+  const [LINHA_A, setLinhaA] = useState("");
+  const [LINHA_B, setLinhaB] = useState("");
+  const [carga, setCarga] = useState("");
+  const [neutro, setNeutro] = useState("");
+  const [LINHA_AB, setLinhaAB] = useState("");
+  const [LINHA_BC, setLinhaBC] = useState("");
+  const [carga2, setCarga2] = useState("");
+  const [neutro2, setNeutro2] = useState("");
 
-  const htmlContent = `
+  const gerarPDF = async () => {
+    const logoUrl = "https://i.imgur.com/gFVbJp5.jpeg";
+
+    const htmlContent = `
     <html>
       <head>
         <style>
@@ -137,14 +138,16 @@ const GerarRelatorioScreen = () => {
         </style>
       </head>
       <body>
-        <header>
-          <h1>RELATÓRIO TÉCNICO DE TESTE EM BAMCADA DIGITAL</h1>
-          <p>End:Rua dos Limoeiros,3725 - Bairro:Jardim Colibri - Dourados-MS
-          <p>CNPJ: 35.303.688/0001-63 | Tel: (67) 3421-4800 | Email:hidraulicaecomguinther@gmail.com</p>
-          <span class="data">Data:${data}</span>
-          <span class="os1">O.S B:${osB}</span>
-          <span class="os2">O.S M:${osM}</span>
-        </header>
+       <header style="display: flex; align-items: center; justify-content: space-between;">
+  <img src="${logoUrl}" alt="Logo da empresa" style="height: 80px; margin-right: 20px;" />
+  <div style="text-align: left; flex: 1;">
+    <h1 style="margin: 0; font-size: 12px; text-transform: uppercase;">RELATÓRIO TÉCNICO DE TESTE EM BANCADA DIGITAL</h1>
+    <p style="margin: 2px 0;">End: Rua dos Limoeiros, 3725 - Bairro: Jardim Colibri - Dourados-MS</p>
+    <p style="margin: 2px 0;">CNPJ: 35.303.688/0001-63 | Tel: (67) 3421-4800 | Email: hidraulicaecomguinther@gmail.com</p>
+    <p style="margin: 2px 0;"><strong>Data:</strong> ${data} | <strong>O.S B:</strong> ${osB} | <strong>O.S M:</strong> ${osM}</p>
+  </div>
+</header>
+
 
 
         <h2>👤Dados do Cliente</h2>
@@ -276,37 +279,62 @@ const GerarRelatorioScreen = () => {
       {renderInput("Horímetro", horimetro, setHorimetro, false, "numeric")}
 
       <Text style={styles.section}>🔧 Aferição das pressões</Text>
-      {renderPicker("Circuito - P1",circuito1, setCircuito1,
-        ["Bomba Transmissão Primária", "Motor Dianteiro:Esquerdo","Motor Dianteiro:Direito","Motor Traseiro:Esquerdo","Motor Traseiro:Direito"]
+      {renderPicker("Circuito - P1", circuito1, setCircuito1, [
+        "Bomba Transmissão Primária",
+        "Motor Dianteiro:Esquerdo",
+        "Motor Dianteiro:Direito",
+        "Motor Traseiro:Esquerdo",
+        "Motor Traseiro:Direito",
+      ])}
+
+      {renderInput("Linha (A)", LINHA_A, setLinhaA, false, "numeric")}
+      {renderInput("Linha (B)", LINHA_B, setLinhaB, false, "numeric")}
+      {renderInput("Carga", carga, setCarga)}
+      {renderPicker("Neutro", neutro, setNeutro, ["Sim", "Não"])}
+      {renderInput(
+        "Eficiência (%)",
+        eficiencia1,
+        setEficiencia1,
+        false,
+        "numeric"
       )}
-        
-        {renderInput("Linha (A)", LINHA_A,setLinhaA,false, "numeric")}
-        {renderInput("Linha (B)", LINHA_B,setLinhaB,false, "numeric")}
-        {renderInput("Carga", carga, setCarga)}
-        {renderPicker("Neutro", neutro, setNeutro,["Sim","Não"])}
-        {renderInput("Eficiência (%)", eficiencia1, setEficiencia1,false, "numeric")}
 
-      {renderPicker("Circuito -P2", circuito2, setCircuito2,["Bomba Transmissão Primária", "Motor Dianteiro:Esquerdo","Motor Dianteiro:Direito","Motor Traseiro:Esquerdo","Motor Traseiro:Direito"])}
+      {renderPicker("Circuito -P2", circuito2, setCircuito2, [
+        "Bomba Transmissão Primária",
+        "Motor Dianteiro:Esquerdo",
+        "Motor Dianteiro:Direito",
+        "Motor Traseiro:Esquerdo",
+        "Motor Traseiro:Direito",
+      ])}
 
-        {renderInput("Linha (A)", LINHA_AB,setLinhaAB,false, "numeric")}
-        {renderInput("Linha (B)", LINHA_BC,setLinhaBC,false, "numeric")}
-        {renderInput("Carga", carga2, setCarga2)}
-        {renderPicker("Neutro", neutro2, setNeutro2,["Sim","Não"])}
-        {renderInput("Eficiência (%)", eficiencia2, setEficiencia2,false, "numeric")}
-
-
-
-      
- 
+      {renderInput("Linha (A)", LINHA_AB, setLinhaAB, false, "numeric")}
+      {renderInput("Linha (B)", LINHA_BC, setLinhaBC, false, "numeric")}
+      {renderInput("Carga", carga2, setCarga2)}
+      {renderPicker("Neutro", neutro2, setNeutro2, ["Sim", "Não"])}
+      {renderInput(
+        "Eficiência (%)",
+        eficiencia2,
+        setEficiencia2,
+        false,
+        "numeric"
+      )}
 
       <Text style={styles.section}>🧠 Diagnóstico</Text>
-      {renderInput("Eficiência Preditiva", eficienciaPreditiva, setEficienciaPreditiva)}
+      {renderInput(
+        "Eficiência Preditiva",
+        eficienciaPreditiva,
+        setEficienciaPreditiva
+      )}
       {renderInput("Observações", observacoes, setObservacoes, true)}
       {renderInput("Conclusões", conclusoes, setConclusoes, true)}
 
       <Text style={styles.section}>👨‍🔧 Responsável Técnico</Text>
       {renderInput("Mecânico Responsável", mecanico, setMecanico)}
-      {renderInput("Responsável Técnico", responsavelTecnico, setResponsavelTecnico)}
+      {renderInput(
+        "Responsável Técnico",
+        responsavelTecnico,
+        setResponsavelTecnico
+      )}
 
       <TouchableOpacity style={styles.button} onPress={gerarPDF}>
         <Text style={styles.buttonText}>📄 Gerar Relatório PDF</Text>
@@ -355,7 +383,7 @@ const styles = StyleSheet.create({
     height: 50,
     width: "100%",
   },
-  
+
   button: {
     backgroundColor: "#191970",
     padding: 15,
