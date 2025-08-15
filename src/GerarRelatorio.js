@@ -113,11 +113,18 @@ const GerarRelatorioScreen = () => {
             font-weight: bold;
 
           }
+          
+          .Tecnico{
+          text-align:center;
+          margin:0;
+          border:none;
+          }
 
           h2 {
             margin: 10px 0 5px;
             font-size: 18px;
             color: #191970;
+           
           }
 
           table {
@@ -149,7 +156,7 @@ const GerarRelatorioScreen = () => {
        </div>
        </header>
 
-        <h2>👤Dados do Cliente</h2>
+        <h2>👤Cliente</h2>
         <table>
           <tr><th>Nome:</th><td>${cliente}</td></tr>
           <tr><th>CNPJ/CPF:</th><td>${cnpj}</td></tr>
@@ -204,14 +211,44 @@ const GerarRelatorioScreen = () => {
           <tr><th>Observações:</th><td>${observacoes}</td></tr>
           <tr><th>Conclusões:</th><td>${conclusoes}</td></tr>
         </table>
+      
 
-        <h2>👨‍🔧Responsável Técnico</h2>
-        <table>
-          <tr><th>Mecânico Responsável:</th><td>${mecanico}</td></tr>
-          <tr><th>Responsável Técnico:</th><td>${responsavelTecnico}</td></tr>
-        </table>
-      </body>
-    </html>
+   <table style="width: 100%; border-collapse: collapse; margin-top: 40px;">
+         <tr>
+         <td colspan="2" style="border:none;"><h2 class="Tecnico">👨‍🔧Responsável Técnico</h2></td>
+         </tr>
+    <tr>
+    <!-- Mecânico -->
+    <td style="width: 50%; text-align: center; padding-left: 80px; border:none;">
+      <div style="display: inline-block; text-align: left;">
+        <span style="
+          font-family: 'Brush Script MT', cursive;
+          font-size: 14px;
+          display: block;
+          margin-bottom: 4px;
+        ">${mecanico}</span>
+        <hr style="width: 200px; margin: 0;">
+        <span style="font-size: 10px;">Mecânico Responsável</span>
+      </div>
+    </td>
+
+    <!-- Responsável Técnico -->
+    <td style="width: 50%; text-align: center; padding-right: 80px; border:none;">
+      <div style="display: inline-block; text-align: right;">
+        <span style="
+          font-family: 'Brush Script MT', cursive;
+          font-size: 14px;
+          display: block;
+          margin-bottom: 4px;
+        ">${responsavelTecnico}</span>
+        <hr style="width: 200px; margin: 0;">
+        <span style="font-size: 10px;">Responsável Técnico</span>
+      </div>
+    </td>
+  </tr>
+</table>
+</body>
+ </html>
   `;
     const { uri } = await Print.printToFileAsync({ html: htmlContent });
     await Sharing.shareAsync(uri);
