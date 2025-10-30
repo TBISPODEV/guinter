@@ -5,6 +5,10 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import GerarRelatorio from './src/GerarRelatorio';
 import HomeScreen from './src/HomeScreen';
+import RelatorioPulverizador from './src/RelatorioPulverizador';
+import GerarRelatorioScreen from './src/GerarRelatorio';
+import RelatoriosScreen from './src/screens/RelatoriosScreen'
+import RelatoriosSalvos from './src/screens/RelatoriosSalvos';
 
 const Stack = createStackNavigator();
 
@@ -13,7 +17,9 @@ export default function App() {
     <NavigationContainer>
       <Stack.Navigator>
         <Stack.Screen name="Home" component={HomeScreen} />
-        <Stack.Screen name="GerarRelatorio" component={GerarRelatorio}/>
+        <Stack.Screen name="GerarRelatorio" component={GerarRelatorio} options={{title:"Relatório Colhedeira"}}/>
+        <Stack.Screen name="RelatorioPulverizador" component={RelatorioPulverizador} options={{title:"Relatório Pulverizador"}}/>
+        <Stack.Screen name="RelatoriosSalvos" component={RelatoriosSalvos} options={{title:"Relatórios Salvos"}}/>
       </Stack.Navigator>
       <StatusBar style="auto" />
     </NavigationContainer>

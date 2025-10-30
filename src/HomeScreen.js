@@ -6,11 +6,10 @@ import {
   Animated,
   TouchableOpacity,
   SafeAreaView,
-  Dimensions
+  Dimensions,
 } from "react-native";
-import Icon from "react-native-vector-icons/FontAwesome";
+import { FontAwesome } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-
 
 const { width, height } = Dimensions.get("window");
 
@@ -57,7 +56,7 @@ const HomeScreen = ({ navigation }) => {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         <Animated.Image
-          source={require("../assets/logo.png")}
+          source={require("../assets/Logo.png")}
           style={[
             styles.logo,
             {
@@ -82,9 +81,53 @@ const HomeScreen = ({ navigation }) => {
             onPress={() => navigation.navigate("GerarRelatorio")}
           >
             <View style={styles.buttonContent}>
-              <Icon name="file-text" size={20} color="#fff" style={styles.icon} />
-              <Text style={styles.buttonText}>Gerar Relatório</Text>
+              <FontAwesome
+                name="file-text"
+                size={20}
+                color="#fff"
+                style={styles.icon}
+              />
+
+              <Text style={styles.buttonText}>Gerar Relatório Colhedeira </Text>
             </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => navigation.navigate("RelatorioPulverizador")}
+          >
+            <View style={styles.buttonContent}>
+              <FontAwesome
+                name="file-text"
+                size={20}
+                color="#fff"
+                style={styles.icon}
+              />
+
+              <Text style={styles.buttonText}>
+                Gerar Relatório Pulverizador{" "}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+
+          <TouchableOpacity
+            style={styles.button}
+            onPress={() => navigation.navigate("RelatoriosSalvos")}
+          >
+             <View style={styles.buttonContent}>
+              <FontAwesome
+                name="file-text"
+                size={20}
+                color="#fff"
+                style={styles.icon}
+              />
+
+              <Text style={styles.buttonText}>
+               Relatórios Salvos {''}
+              </Text>
+            </View>
+            
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -104,7 +147,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   logo: {
-    width: width ,
+    width: width,
     height: height * 0.45,
     marginBottom: 40,
   },
@@ -114,13 +157,17 @@ const styles = StyleSheet.create({
   button: {
     backgroundColor: "#191970",
     paddingVertical: 20,
-    paddingHorizontal: 60,
-    borderRadius: 8,
+    paddingHorizontal: 10,
+    borderRadius: 50,
+    marginVertical: 10,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 5,
     elevation: 5,
+    width: 300,
+    borderWidth: 4, // espessura da borda
+    borderColor: "#82d2f1ff", // cor da borda
   },
   buttonContent: {
     flexDirection: "row",
