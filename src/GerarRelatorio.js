@@ -14,12 +14,13 @@ import { Picker } from "@react-native-picker/picker";
 import { MaskedTextInput } from "react-native-mask-text";
 import { Image } from "react-native";
 import { Ionicons } from "react-native-vector-icons";
-import { salvarRelatorio } from "../src/services/salvarRelatório";
+import { salvarRelatorio as salvarRelatorioFirebase } from "../src/services/salvarRelatorio";
 import { Platform } from "react-native";
 import {
   getStorage,
   ref,
   uploadString,
+  uploadBytes,
   getDownloadURL,
 } from "firebase/storage";
 import { readAsStringAsync, EncodingType } from "expo-file-system/legacy";
@@ -28,6 +29,12 @@ import { Alert } from "react-native";
 import { useRoute } from "@react-navigation/native";
 import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { enviarPDFparaFirebase } from "../src/services/enviarPDFparaFirebase";
+import * as Linking from "react-native";
+import { getFirestore, collection, addDoc } from "firebase/firestore";
+
+const storage = getStorage();
+const firestore = getFirestore();
 
 const GerarRelatorio = () => {
   const formatarData = (text) => {
@@ -40,6 +47,30 @@ const GerarRelatorio = () => {
       formatted = formatted.slice(0, 5) + "/" + cleaned.slice(4, 8);
     }
     return formatted;
+  };
+
+  const compartilharOuAbrirPDF = async () => {
+    const url = await enviarPDFparaFirebase(
+      uriDoPDF,
+      nomeDoArquivo,
+      dadosRelatorio
+    ); // uri gerado pelo Print
+    if (url) {
+      console.log("URL do PDF:", url);
+      Linking.openURL(url); // Abre no navegador
+      // Ou use expo-sharing para compartilhar
+    } else {
+      alert("Não foi possível acessar o PDF.");
+    }
+  };
+
+  const compartilharPDF = async () => {
+    const url = await enviarPDFparaFirebase(uriDoPDF, nomeDoArquivo);
+    if (url) {
+      await Sharing.shareAsync(url);
+    } else {
+      alert("Não foi possível compartilhar o PDF.");
+    }
   };
 
   const route = useRoute();
@@ -163,7 +194,7 @@ const GerarRelatorio = () => {
   const gerarPDF = async () => {
     console.log("Botão foi clicado");
 
-      try {
+    try {
       const logoUrl = "https://i.imgur.com/wdmqdBr.png";
 
       const htmlContent = `
@@ -177,7 +208,7 @@ const GerarRelatorio = () => {
 
            body {
             font-family: Arial,sans-serif;
-            font-size: 10px;
+            font-size: 9px;
             margin: 0;
             padding: 0;
             color: #000;
@@ -244,8 +275,8 @@ const GerarRelatorio = () => {
         
 
           h2 {
-            margin: 10px 0 5px;
-            font-size: 14px;
+            margin: 6px 0 4px;
+            font-size: 11px;
             color: #191970;
            
           }
@@ -253,13 +284,14 @@ const GerarRelatorio = () => {
           table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
           }
 
           th, td {
             border: 1px solid #ccc;
-            padding: 3px;
+            padding: 2px;
             text-align: left;
+            font-size:9px;
           }
 
           th {
@@ -357,8 +389,8 @@ const GerarRelatorio = () => {
             <th>Linha (B)</th>
           </tr>
           <tr>
-            <td>${LINHA_A}</td>
-            <td>${LINHA_B}</td>
+            <td>${LINHA_AB}</td>
+            <td>${LINHA_BC}</td>
           </tr>
         
         </table> 
@@ -454,7 +486,7 @@ const GerarRelatorio = () => {
  </html>
   `; // Gera o PDF
       const { uri } = await Print.printToFileAsync({ html: htmlContent });
-      console.log("URI do PDF:", uri);
+
       // Gerar nome do arquivo
       const nomeArquivo = `${cliente}-${data}.pdf`.replace(/\s+/g, "_");
 
@@ -464,80 +496,92 @@ const GerarRelatorio = () => {
       // Copiar PDF para pasta local
       await FileSystem.copyAsync({ from: uri, to: destino });
 
+      const dadosRelatorio = {
+        data,
+        osB,
+        osM,
+        cliente,
+        endereco,
+        telefone,
+        email,
+        equipamento,
+        fabricante,
+        modelo,
+        ano,
+        frota,
+        horimetro,
+        p1CargaNeutro,
+        p1Preditiva,
+        p1Eficiencia,
+        p2CargaNeutro,
+        eficiencia1,
+        eficiencia2,
+        p2Eficiencia,
+        eficienciaPreditiva,
+        observacoes,
+        conclusoes,
+        mecanico,
+        responsavelTecnico,
+        LINHA_A,
+        LINHA_B,
+        carga,
+        neutro,
+        LINHA_AB,
+        LINHA_BC,
+        carga2,
+        neutro2,
+        cargaNominal,
+        cargaNominal2,
+        cargaEstanquiedade,
+        cargaEstanquiedade2,
+        cargaNominalM,
+        cargaEstanquiedadeM,
+        cargaNm1800,
+        cargaEstM1800,
+        tipoDocumento,
+        documento,
+        cnpjCpf,
+        porcentagemCarga1,
+        porcentagemCarga2,
+        porcentagemCarga3,
+        porcentagemCarga4,
+      };
+
+      // Envia o PDF e salva no Firestore
+      const urlPDF = await enviarPDFparaFirebase(
+        destino,
+        nomeArquivo,
+        dadosRelatorio
+      );
+      console.log("URI do PDF:", uri);
+
+      //Adiciona a URL ao objeto
+      dadosRelatorio.urlPDF = urlPDF;
+
+      // Monta o relatório completo
       const novoRelatorio = {
         caminho: destino,
         tipo: "colhedeira",
-        dados: {
-          data,
-          osB,
-          osM,
-          cliente,
-          endereco,
-          telefone,
-          email,
-          equipamento,
-          fabricante,
-          modelo,
-          ano,
-          frota,
-          horimetro,
-          p1CargaNeutro,
-          p1Preditiva,
-          p1Eficiencia,
-          p2CargaNeutro,
-          eficiencia1,
-          eficiencia2,
-          p2Eficiencia,
-          eficienciaPreditiva,
-          observacoes,
-          conclusoes,
-          mecanico,
-          responsavelTecnico,
-          LINHA_A,
-          LINHA_B,
-          carga,
-          neutro,
-          LINHA_AB,
-          LINHA_BC,
-          carga2,
-          neutro2,
-          cargaNominal,
-          cargaNominal2,
-          cargaEstanquiedade,
-          cargaEstanquiedade2,
-          cargaNominalM,
-          cargaEstanquiedadeM,
-          cargaNm1800,
-          cargaEstM1800,
-          tipoDocumento,
-          documento,
-          cnpjCpf,
-          porcentagemCarga1,
-          porcentagemCarga2,
-          porcentagemCarga3,
-          porcentagemCarga4,
-        },
+        dados: dadosRelatorio,
       };
 
       const listaAtual =
         JSON.parse(await AsyncStorage.getItem("relatorios")) || [];
-        listaAtual.push(novoRelatorio);
-        await AsyncStorage.setItem("relatorios", JSON.stringify(listaAtual));
+      listaAtual.push(novoRelatorio);
+      await AsyncStorage.setItem("relatorios", JSON.stringify(listaAtual));
 
-        // Compartilha o PDF
-         await Sharing.shareAsync(uri);
-         console.log("PDF compartilhado com sucesso!");
-    }    catch (error) {
-          console.error("Erro ao gerar ou compartilhar PDF:", error);
-          }
+      //Salva no Firebase
+      await salvarRelatorioFirebase("colhedeira", novoRelatorio.dados);
 
-
-          
+      // Compartilha o PDF
+      await Sharing.shareAsync(uri);
+      console.log("PDF compartilhado com sucesso!");
+    } catch (error) {
+      console.error("Erro ao gerar ou compartilhar PDF:", error);
+    }
   };
 
-
-
-   const validarCPF = (cpf) => {
+  const validarCPF = (cpf) => {
     const numeros = cpf.replace(/\D/g, "");
     if (numeros.length !== 11 || /^(\d)\1+$/.test(numeros)) return false;
 
@@ -806,17 +850,26 @@ const GerarRelatorio = () => {
         )}
 
         {renderInput(
-          "Carga Nominal 1800 RPM",
-          cargaNominal2,
-          setCargaNominal2,
+          "Carga Estanquiedade 1000 RPM",
+          cargaEstanquiedade,
+          setCargaEstanquiedade,
           false,
           "numeric"
         )}
 
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+          <TextInput
+            style={styles.input}
+            value={`${porcentagemCarga1}%`}
+            editable={false}
+          />
+        </View>
+
         {renderInput(
-          "Carga Estanquiedade 1000 RPM",
-          cargaEstanquiedade,
-          setCargaEstanquiedade,
+          "Carga Nominal 1800 RPM",
+          cargaNominal2,
+          setCargaNominal2,
           false,
           "numeric"
         )}
@@ -829,6 +882,15 @@ const GerarRelatorio = () => {
           "numeric"
         )}
 
+         <View style={styles.inputGroup}>
+          <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+          <TextInput
+            style={styles.input}
+            value={`${porcentagemCarga2}%`}
+            editable={false}
+          />
+        </View>
+
         <View style={styles.sectionRow}>
           <Image
             source={require("../assets/Hydraulic Motor.jpg")}
@@ -837,8 +899,8 @@ const GerarRelatorio = () => {
           <Text style={styles.section}>Motor</Text>
         </View>
 
-        {renderInput("Linha (A)", LINHA_A, setLinhaA, false, "numeric")}
-        {renderInput("Linha (B)", LINHA_B, setLinhaB, false, "numeric")}
+        {renderInput("Linha (A)", LINHA_AB, setLinhaAB, false, "numeric")}
+        {renderInput("Linha (B)", LINHA_BC, setLinhaBC, false, "numeric")}
 
         {renderInput(
           "Carga Nominal 1000 RPM",
@@ -848,18 +910,29 @@ const GerarRelatorio = () => {
           "numeric"
         )}
 
-        {renderInput(
-          "Carga Nominal 1800 RPM",
-          cargaNm1800,
-          setCargaNm1800,
-          false,
-          "numeric"
-        )}
 
         {renderInput(
           "Carga Estanquiedade 1000 RPM",
           cargaEstanquiedadeM,
           setCargaEstanquiedadeM,
+          false,
+          "numeric"
+        )}
+
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+          <TextInput
+            style={styles.input}
+            value={`${porcentagemCarga3}%`}
+            editable={false}
+          />
+        </View>
+
+        
+        {renderInput(
+          "Carga Nominal 1800 RPM",
+          cargaNm1800,
+          setCargaNm1800,
           false,
           "numeric"
         )}
@@ -871,6 +944,19 @@ const GerarRelatorio = () => {
           false,
           "numeric"
         )}
+
+        
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+          <TextInput
+            style={styles.input}
+            value={`${porcentagemCarga4}%`}
+            editable={false}
+          />
+        </View>
+
+        
+
 
         <Text style={styles.section}>🧠 Diagnóstico</Text>
 
@@ -917,10 +1003,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 4,
     color: "#333",
+    fontWeight:"bold"
   },
   input: {
     borderWidth: 2,
-    borderColor: "#ccc",
+    borderColor: "#6c79e9ff",
     borderRadius: 6,
     padding: 10,
     marginBottom: 12,
@@ -932,7 +1019,7 @@ const styles = StyleSheet.create({
   },
   pickerContainer: {
     borderWidth: 2,
-    borderColor: "#ccc",
+    borderColor: "#d17e7eff",
     borderRadius: 6,
     marginBottom: 12,
     backgroundColor: "#fff",
@@ -960,7 +1047,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 10,
   },
-
+  
   emoji: {
     width: 24,
     height: 24,

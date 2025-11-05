@@ -10,22 +10,31 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sharing from "expo-sharing";
 import { useNavigation } from "@react-navigation/native";
-import * as FileSystem from 'expo-file-system/legacy';
-
-
-
+import * as FileSystem from "expo-file-system/legacy";
+import { buscarRelatoriosFirebase } from "../services/buscarRelatorios";
+import { excluirRelatorioFirebase } from "../services/excluirRelatorio";
 
 export default function RelatoriosSalvos() {
-  const [relatorios, setRelatorios] = useState([]);
+  const [relatoriosLocais, setRelatoriosLocais] = useState([]);
+  const [relatoriosFirebase, setRelatoriosFirebase] = useState([]);
 
   useEffect(() => {
-    const buscarRelatorios = async () => {
-      const lista = JSON.parse(await AsyncStorage.getItem("relatorios")) || [];
-      setRelatorios(lista);
+    const buscarTodosRelatorios = async () => {
+      const locais = JSON.parse(await AsyncStorage.getItem("relatorios")) || [];
+      const nuvem = await buscarRelatoriosFirebase();
+      setRelatoriosLocais(locais);
+      setRelatoriosFirebase(nuvem);
     };
 
-    buscarRelatorios();
+    buscarTodosRelatorios();
   }, []);
+
+  //função para excluir relatórios do firebase
+  const excluirFirebase = async (id) => {
+    await excluirRelatorioFirebase(id);
+    const atualizados = await buscarRelatoriosFirebase();
+    setRelatoriosFirebase(atualizados);
+  };
 
   const compartilharPDF = async (caminho) => {
     try {
@@ -42,21 +51,21 @@ export default function RelatoriosSalvos() {
       JSON.parse(await AsyncStorage.getItem("relatorios")) || [];
     listaAtual.splice(index, 1);
     await AsyncStorage.setItem("relatorios", JSON.stringify(listaAtual));
-    setRelatorios(listaAtual);
+    setRelatoriosLocais(listaAtual);
   };
-
   return (
     <View style={styles.container}>
-      <Text style={styles.titulo}>📄 Relatórios Salvos</Text>
+      {/* ✅ Título para relatórios locais */}
+      <Text style={styles.titulo}>📱 Relatórios Locais</Text>
+
+      {/* ✅ Lista de relatórios locais */}
       <FlatList
-        data={relatorios}
-        keyExtractor={(item, index) => index.toString()}
-        renderItem={({ item, index}) => (
+        data={relatoriosLocais}
+        keyExtractor={(item, index) => `local-${index}`}
+        renderItem={({ item, index }) => (
           <View style={styles.card}>
             <Text>Cliente: {item.dados?.cliente || "Sem cliente"}</Text>
-
-           <Text>Data: {item.dados?.data || "Sem data"}</Text>
-
+            <Text>Data: {item.dados?.data || "Sem data"}</Text>
             <Text>OS B: {item.dados?.osB || "Sem OS B"}</Text>
             <Text>OS M: {item.dados?.osM || "Sem OS M"}</Text>
 
@@ -91,6 +100,8 @@ export default function RelatoriosSalvos() {
           </View>
         )}
       />
+
+      
     </View>
   );
 }
@@ -110,13 +121,12 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 50,
     alignItems: "center",
-    borderWidth:4,
-    borderColor:"#82d2f1ff"
-  
+    borderWidth: 4,
+    borderColor: "#82d2f1ff",
   },
   botaoTexto: {
     color: "#fff",
     fontWeight: "bold",
-    fontSize:16
+    fontSize: 16,
   },
 });

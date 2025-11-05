@@ -5,11 +5,12 @@ import {
   StyleSheet,
   Animated,
   TouchableOpacity,
-  SafeAreaView,
   Dimensions,
 } from "react-native";
 import { FontAwesome } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
+
 
 const { width, height } = Dimensions.get("window");
 
@@ -110,12 +111,11 @@ const HomeScreen = ({ navigation }) => {
             </View>
           </TouchableOpacity>
 
-
           <TouchableOpacity
             style={styles.button}
             onPress={() => navigation.navigate("RelatoriosSalvos")}
           >
-             <View style={styles.buttonContent}>
+            <View style={styles.buttonContent}>
               <FontAwesome
                 name="file-text"
                 size={20}
@@ -123,11 +123,8 @@ const HomeScreen = ({ navigation }) => {
                 style={styles.icon}
               />
 
-              <Text style={styles.buttonText}>
-               Relatórios Salvos {''}
-              </Text>
+              <Text style={styles.buttonText}>Relatórios Salvos {""}</Text>
             </View>
-            
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -149,17 +146,19 @@ const styles = StyleSheet.create({
   logo: {
     width: width,
     height: height * 0.45,
-    marginBottom: 40,
+    marginBottom: 3,
+    
+    
   },
   buttonContainer: {
     marginTop: 20,
   },
   button: {
     backgroundColor: "#191970",
-    paddingVertical: 20,
+    paddingVertical: 15,
     paddingHorizontal: 10,
     borderRadius: 50,
-    marginVertical: 10,
+    marginVertical: 5,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,

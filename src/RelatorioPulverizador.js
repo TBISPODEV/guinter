@@ -14,7 +14,7 @@ import { Picker } from "@react-native-picker/picker";
 import { MaskedTextInput } from "react-native-mask-text";
 import { Image } from "react-native";
 import { Ionicons } from "react-native-vector-icons";
-import { salvarRelatorio } from "../src/services/salvarRelatório";
+import { salvarRelatorio } from "../src/services/salvarRelatorio";
 import { Platform } from "react-native";
 import { readAsStringAsync, EncodingType } from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library";
@@ -22,8 +22,8 @@ import { Alert } from "react-native";
 import { useRoute } from "@react-navigation/native";
 import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
-
+import { enviarPDFparaFirebase } from "./services/enviarPDFparaFirebase";
+import * as Linking from "react-native";
 
 const RelatorioPulverizador = () => {
   const formatarData = (text) => {
@@ -36,6 +36,26 @@ const RelatorioPulverizador = () => {
       formatted = formatted.slice(0, 5) + "/" + cleaned.slice(4, 8);
     }
     return formatted;
+  };
+
+  const compartilharOuAbrirPDF = async () => {
+    const url = await enviarPDFparaFirebase(uriDoPDF, nomeDoArquivo); // uri gerado pelo Print
+    if (url) {
+      console.log("URL do PDF:", url);
+      Linking.openURL(url); // Abre no navegador
+      // Ou use expo-sharing para compartilhar
+    } else {
+      alert("Não foi possível acessar o PDF.");
+    }
+  };
+
+  const compartilharPDF = async () => {
+    const url = await enviarPDFparaFirebase(uriDoPDF, nomeDoArquivo);
+    if (url) {
+      await Sharing.shareAsync(url);
+    } else {
+      alert("Não foi possível compartilhar o PDF.");
+    }
   };
 
   const route = useRoute();
@@ -323,16 +343,13 @@ const RelatorioPulverizador = () => {
     motorCargaEstanquiedade1800_04
   );
 
-  const gerarPDF = async () => { 
-  console.log ("Botão foi clicado");
+  const gerarPDF = async () => {
+    console.log("Botão foi clicado");
 
-   
+    try {
+      const logoUrl = "https://i.imgur.com/wdmqdBr.png";
 
-       try{
-
-    const logoUrl = "https://i.imgur.com/wdmqdBr.png";
-
-    const htmlContent = `
+      const htmlContent = `
       <html>
         <head>
           <style>
@@ -683,22 +700,19 @@ const RelatorioPulverizador = () => {
   </body>
    </html>
     `;
-    // Gera o PDF
-    const { uri } = await Print.printToFileAsync({ html: htmlContent });
-    console.log("URI do PDF:", uri);
-    // Gerar nome do arquivo
-    const nomeArquivo = `${cliente}-${data}.pdf`.replace(/\s+/g, "_");
+      // Gera o PDF
+      const { uri } = await Print.printToFileAsync({ html: htmlContent });
 
-    // Definir destino
-    const destino = `${FileSystem.documentDirectory}${nomeArquivo}`;
+      // Gerar nome do arquivo
+      const nomeArquivo = `${cliente}-${data}.pdf`.replace(/\s+/g, "_");
 
-    // Copiar PDF para pasta local
-    await FileSystem.copyAsync({ from: uri, to: destino });
+      // Definir destino
+      const destino = `${FileSystem.documentDirectory}${nomeArquivo}`;
 
-    const novoRelatorio = {
-      caminho: destino,
-      tipo: "pulverizador",
-      dados: {
+      // Copiar PDF para pasta local
+      await FileSystem.copyAsync({ from: uri, to: destino });
+
+      const dadosRelatorio = {
         data,
         osB,
         osM,
@@ -797,635 +811,733 @@ const RelatorioPulverizador = () => {
         motorCargaNominal1800_04,
         motorCargaEstanquiedade04,
         motorCargaEstanquiedade1800_04,
-      },
-    };
+      };
 
-    const listaAtual =
-      JSON.parse(await AsyncStorage.getItem("relatorios")) || [];
+      // Envia o PDF e salva no Firestore
+      const urlPDF = await enviarPDFparaFirebase(
+        destino,
+        nomeArquivo,
+        dadosRelatorio
+      );
+      console.log("URI do PDF:", uri);
+
+      //Adiciona a URL ao objeto
+      dadosRelatorio.urlPDF = urlPDF;
+
+      // Monta o relatório completo
+      const novoRelatorio = {
+        caminho: destino,
+        tipo: "pulverizador",
+        dados: dadosRelatorio,
+      };
+
+      const listaAtual =
+        JSON.parse(await AsyncStorage.getItem("relatorios")) || [];
       listaAtual.push(novoRelatorio);
       await AsyncStorage.setItem("relatorios", JSON.stringify(listaAtual));
-            // Compartilha o PDF
-             await Sharing.shareAsync(uri);
-             console.log("PDF compartilhado com sucesso!");
-        }    catch (error) {
-              console.error("Erro ao gerar ou compartilhar PDF:", error);
-              }
+      await salvarRelatorio("pulverizador", novoRelatorio.dados);
 
+      // Compartilha o PDF
+      await Sharing.shareAsync(uri);
+      console.log("PDF compartilhado com sucesso!");
+    } catch (error) {
+      console.error("Erro ao gerar ou compartilhar PDF:", error);
+    }
   };
-  
 
-    const validarCPF = (cpf) => {
-      const numeros = cpf.replace(/\D/g, "");
-      if (numeros.length !== 11 || /^(\d)\1+$/.test(numeros)) return false;
+  const validarCPF = (cpf) => {
+    const numeros = cpf.replace(/\D/g, "");
+    if (numeros.length !== 11 || /^(\d)\1+$/.test(numeros)) return false;
 
-      let soma = 0;
-      for (let i = 0; i < 9; i++)
-        soma += parseInt(numeros.charAt(i)) * (10 - i);
-      let resto = (soma * 10) % 11;
-      if (resto === 10 || resto === 11) resto = 0;
-      if (resto !== parseInt(numeros.charAt(9))) return false;
+    let soma = 0;
+    for (let i = 0; i < 9; i++) soma += parseInt(numeros.charAt(i)) * (10 - i);
+    let resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    if (resto !== parseInt(numeros.charAt(9))) return false;
 
-      soma = 0;
-      for (let i = 0; i < 10; i++)
-        soma += parseInt(numeros.charAt(i)) * (11 - i);
-      resto = (soma * 10) % 11;
-      if (resto === 10 || resto === 11) resto = 0;
-      return resto === parseInt(numeros.charAt(10));
-    };
+    soma = 0;
+    for (let i = 0; i < 10; i++) soma += parseInt(numeros.charAt(i)) * (11 - i);
+    resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    return resto === parseInt(numeros.charAt(10));
+  };
 
-    const validarCNPJ = (cnpj) => {
-      const numeros = cnpj.replace(/\D/g, "");
-      if (numeros.length !== 14 || /^(\d)\1+$/.test(numeros)) return false;
+  const validarCNPJ = (cnpj) => {
+    const numeros = cnpj.replace(/\D/g, "");
+    if (numeros.length !== 14 || /^(\d)\1+$/.test(numeros)) return false;
 
-      let tamanho = numeros.length - 2;
-      let numerosBase = numeros.substring(0, tamanho);
-      const digitos = numeros.substring(tamanho);
-      let soma = 0;
-      let pos = tamanho - 7;
+    let tamanho = numeros.length - 2;
+    let numerosBase = numeros.substring(0, tamanho);
+    const digitos = numeros.substring(tamanho);
+    let soma = 0;
+    let pos = tamanho - 7;
 
-      for (let i = tamanho; i >= 1; i--) {
-        soma += parseInt(numerosBase.charAt(tamanho - i)) * pos--;
-        if (pos < 2) pos = 9;
-      }
+    for (let i = tamanho; i >= 1; i--) {
+      soma += parseInt(numerosBase.charAt(tamanho - i)) * pos--;
+      if (pos < 2) pos = 9;
+    }
 
-      let resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
-      if (resultado !== parseInt(digitos.charAt(0))) return false;
+    let resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
+    if (resultado !== parseInt(digitos.charAt(0))) return false;
 
-      tamanho += 1;
-      numerosBase = numeros.substring(0, tamanho);
-      soma = 0;
-      pos = tamanho - 7;
+    tamanho += 1;
+    numerosBase = numeros.substring(0, tamanho);
+    soma = 0;
+    pos = tamanho - 7;
 
-      for (let i = tamanho; i >= 1; i--) {
-        soma += parseInt(numerosBase.charAt(tamanho - i)) * pos--;
-        if (pos < 2) pos = 9;
-      }
+    for (let i = tamanho; i >= 1; i--) {
+      soma += parseInt(numerosBase.charAt(tamanho - i)) * pos--;
+      if (pos < 2) pos = 9;
+    }
 
-      resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
-      return resultado === parseInt(digitos.charAt(1));
-    };
+    resultado = soma % 11 < 2 ? 0 : 11 - (soma % 11);
+    return resultado === parseInt(digitos.charAt(1));
+  };
 
-    const validarTelefone = (telefone) => {
-      const numeros = telefone.replace(/\D/g, "");
-      return numeros.length === 11;
-    };
+  const validarTelefone = (telefone) => {
+    const numeros = telefone.replace(/\D/g, "");
+    return numeros.length === 11;
+  };
 
-    const formatarDataInput = (texto) => {
-      const numeros = texto.replace(/\D/g, "");
-      const dia = numeros.slice(0, 2);
-      const mes = numeros.slice(2, 4);
-      const ano = numeros.slice(4, 8);
+  const formatarDataInput = (texto) => {
+    const numeros = texto.replace(/\D/g, "");
+    const dia = numeros.slice(0, 2);
+    const mes = numeros.slice(2, 4);
+    const ano = numeros.slice(4, 8);
 
-      let dataFormatada = dia;
-      if (mes) dataFormatada += "/" + mes;
-      if (ano) dataFormatada += "/" + ano;
+    let dataFormatada = dia;
+    if (mes) dataFormatada += "/" + mes;
+    if (ano) dataFormatada += "/" + ano;
 
-      return dataFormatada;
-    };
+    return dataFormatada;
+  };
 
-    const formatarCPF = (texto) => {
-      const numeros = texto.replace(/\D/g, "").slice(0, 11);
-      return numeros
-        .replace(/(\d{3})(\d)/, "$1.$2")
-        .replace(/(\d{3})(\d)/, "$1.$2")
-        .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-    };
+  const formatarCPF = (texto) => {
+    const numeros = texto.replace(/\D/g, "").slice(0, 11);
+    return numeros
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  };
 
-    const formatarCNPJ = (texto) => {
-      const numeros = texto.replace(/\D/g, "").slice(0, 14);
-      return numeros
-        .replace(/^(\d{2})(\d)/, "$1.$2")
-        .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-        .replace(/\.(\d{3})(\d)/, ".$1/$2")
-        .replace(/(\d{4})(\d)/, "$1-$2");
-    };
+  const formatarCNPJ = (texto) => {
+    const numeros = texto.replace(/\D/g, "").slice(0, 14);
+    return numeros
+      .replace(/^(\d{2})(\d)/, "$1.$2")
+      .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+      .replace(/\.(\d{3})(\d)/, ".$1/$2")
+      .replace(/(\d{4})(\d)/, "$1-$2");
+  };
 
-    const formatarTelefone = (texto) => {
-      const numeros = texto.replace(/\D/g, "").slice(0, 11);
-      return numeros
-        .replace(/^(\d{2})(\d)/, "($1) $2")
-        .replace(/(\d{5})(\d)/, "$1-$2")
-        .replace(/(\d{2})$/, "$1");
-    };
+  const formatarTelefone = (texto) => {
+    const numeros = texto.replace(/\D/g, "").slice(0, 11);
+    return numeros
+      .replace(/^(\d{2})(\d)/, "($1) $2")
+      .replace(/(\d{5})(\d)/, "$1-$2")
+      .replace(/(\d{2})$/, "$1");
+  };
 
-    const renderInput = (
-      label,
-      value,
-      setValue,
-      multiline = false,
-      keyboardType = "default",
-      maskType = null,
-      maskOptions = {},
-      mask = null
-    ) => {
-      const isMasked = maskType === "custom" && maskOptions?.mask;
-
-      return (
-        <>
-          <Text style={styles.label}>{label}</Text>
-          {isMasked ? (
-            <MaskedTextInput
-              type="custom"
-              options={maskOptions}
-              value={value}
-              onChangeText={setValue}
-              placeholder={`Digite ${label.toLowerCase()}`}
-              keyboardType={keyboardType}
-              style={[styles.input, multiline && styles.textArea]}
-            />
-          ) : (
-            <TextInput
-              style={[styles.input, multiline && styles.textArea]}
-              value={value}
-              onChangeText={(text) => setValue(mask ? mask(text) : text)}
-              placeholder={`Digite ${label.toLowerCase()}`}
-              keyboardType={keyboardType}
-              multiline={multiline}
-            />
-          )}
-        </>
-      );
-    };
-
-    const renderPicker = (label, value, setValue, options) => (
-      <>
-        <Text style={styles.label}>{label}</Text>
-        <View style={styles.pickerContainer}>
-          <Picker
-            selectedValue={value}
-            onValueChange={(itemValue) => setValue(itemValue)}
-            style={styles.picker}
-          >
-            <Picker.Item label="Selecione..." value="" />
-            {options.map((opt, index) => (
-              <Picker.Item key={index} label={opt} value={opt} />
-            ))}
-          </Picker>
-        </View>
-      </>
-    );
-    const maskOptions =
-      tipoDocumento === "cpf"
-        ? { mask: "999.999.999-99" }
-        : { mask: "99.999.999/9999-99" };
+  const renderInput = (
+    label,
+    value,
+    setValue,
+    multiline = false,
+    keyboardType = "default",
+    maskType = null,
+    maskOptions = {},
+    mask = null
+  ) => {
+    const isMasked = maskType === "custom" && maskOptions?.mask;
 
     return (
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
-      >
-        <ScrollView
-          contentContainerStyle={styles.container}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.section}>📅 Informações Gerais</Text>
-          {renderInput(
-            "Data",
-            data,
-            setData,
-            false,
-            "numeric",
-            null,
-            {},
-            formatarDataInput
-          )}
-          {renderInput("O.S. B", osB, setOsB, false, "numeric")}
-          {renderInput("O.S. M", osM, setOsM, false, "numeric")}
-
-          <Text style={styles.section}>👤 Dados do Cliente</Text>
-
-          {renderInput("Nome", cliente, setCliente)}
-          {renderInput("Endereço", endereco, setEndereco)}
-          {renderInput(
-            "Telefone",
-            telefone,
-            setTelefone,
-            false,
-            "numeric",
-            null,
-            {},
-            formatarTelefone
-          )}
-          {!validarTelefone(telefone) && telefone.length > 0 && (
-            <Text style={{ color: "red", marginBottom: 10 }}>
-              Telefone inválido
-            </Text>
-          )}
-
-          <Text style={styles.label}>Tipo de Documento:</Text>
-          <View style={styles.pickerContainer}>
-            <Picker
-              selectedValue={tipoDocumento}
-              onValueChange={(value) => setTipoDocumento(value)}
-              style={styles.picker}
-            >
-              <Picker.Item label="CPF" value="cpf" />
-              <Picker.Item label="CNPJ" value="cnpj" />
-            </Picker>
-            <Ionicons
-              name="chevron-down"
-              size={20}
-              color="#666"
-              style={styles.icon}
-            />
-          </View>
-
-          {renderInput(
-            "CPF/CNPJ",
-            cnpjCpf,
-            setCnpjCpf,
-            false,
-            "numeric",
-            null,
-            {},
-            tipoDocumento === "cpf" ? formatarCPF : formatarCNPJ
-          )}
-          {tipoDocumento === "cpf" &&
-            !validarCPF(cnpjCpf) &&
-            cnpjCpf.length > 0 && (
-              <Text style={{ color: "red", marginBottom: 10 }}>
-                CPF inválido
-              </Text>
-            )}
-          {tipoDocumento === "cnpj" &&
-            !validarCNPJ(cnpjCpf) &&
-            cnpjCpf.length > 0 && (
-              <Text style={{ color: "red", marginBottom: 10 }}>
-                CNPJ inválido
-              </Text>
-            )}
-
-          {renderInput("E-mail", email, setEmail)}
-
-          <Text style={styles.section}>🛠️ Dados do Equipamento</Text>
-          {renderInput("Equipamento", equipamento, setEquipamento)}
-          {renderInput("Fabricante", fabricante, setFabricante)}
-          {renderInput("Modelo", modelo, setModelo)}
-          {renderInput("Ano", ano, setAno, false, "numeric")}
-          {renderInput("Frota", frota, setFrota, false, "numeric")}
-          {renderInput("Horímetro", horimetro, setHorimetro, false, "numeric")}
-
-          <Text style={styles.label}>Selecionar Bomba:</Text>
-          <View style={styles.pickerContainer}>
-            <Picker
-              selectedValue={bombaSelecionada}
-              onValueChange={(value) => setBombaSelecionada(value)}
-              style={styles.picker}
-            >
-              <Picker.Item label="Bomba 01" value="bomba01" />
-              <Picker.Item label="Bomba 02" value="bomba02" />
-            </Picker>
-            <Ionicons
-              name="chevron-down"
-              size={20}
-              color="#666"
-              style={styles.icon}
-            />
-          </View>
-
-          <View style={styles.sectionRow}>
-            <Image
-              source={require("../assets/emojis.com bomba-hidráulica.png")}
-              style={styles.emoji}
-            />
-            <Text style={styles.section}>
-              {bombaSelecionada === "bomba01" ? "Bomba 01" : "Bomba 02"}
-            </Text>
-          </View>
-
-          {bombaSelecionada === "bomba01" ? (
-            <>
-              {renderInput(
-                "Linha (A)",
-                linhaA01,
-                setLinhaA01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Linha (B)",
-                linhaB01,
-                setLinhaB01,
-                false,
-                "numeric"
-              )}
-              {renderPicker("Neutro", neutro01, setNeutro01, ["Ok", "Não"])}
-              {renderInput(
-                "Carga Nominal 1000 RPM",
-                cargaNominal01,
-                setCargaNominal01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1800 RPM",
-                cargaNominal1800_01,
-                setCargaNominal1800_01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1000 RPM",
-                cargaEstanquiedade01,
-                setCargaEstanquiedade01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1800 RPM",
-                cargaEstanquiedade1800_01,
-                setCargaEstanquiedade1800_01,
-                false,
-                "numeric"
-              )}
-            </>
-          ) : (
-            <>
-              {renderInput(
-                "Linha (A)",
-                linhaA02,
-                setLinhaA02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Linha (B)",
-                linhaB02,
-                setLinhaB02,
-                false,
-                "numeric"
-              )}
-              {renderPicker("Neutro", neutro02, setNeutro02, ["Ok", "Não"])}
-              {renderInput(
-                "Carga Nominal 1000 RPM",
-                cargaNominal02,
-                setCargaNominal02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1800 RPM",
-                cargaNominal1800_02,
-                setCargaNominal1800_02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1000 RPM",
-                cargaEstanquiedade02,
-                setCargaEstanquiedade02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1800 RPM",
-                cargaEstanquiedade1800_02,
-                setCargaEstanquiedade1800_02,
-                false,
-                "numeric"
-              )}
-            </>
-          )}
-
-          <Text style={styles.label}>Selecionar Motor:</Text>
-          <View style={styles.pickerContainer}>
-            <Picker
-              selectedValue={motorSelecionado}
-              onValueChange={(value) => setMotorSelecionado(value)}
-              style={styles.picker}
-            >
-              <Picker.Item label="Motor 01" value="motor01" />
-              <Picker.Item label="Motor 02" value="motor02" />
-              <Picker.Item label="Motor 03" value="motor03" />
-              <Picker.Item label="Motor 04" value="motor04" />
-            </Picker>
-            <Ionicons
-              name="chevron-down"
-              size={20}
-              color="#666"
-              style={styles.icon}
-            />
-          </View>
-
-          <View style={styles.sectionRow}>
-            <Image
-              source={require("../assets/Hydraulic Motor.jpg")}
-              style={styles.emoji}
-            />
-            <Text style={styles.section}>
-              {motorSelecionado.replace("motor", "Motor ")}
-            </Text>
-          </View>
-
-          {motorSelecionado === "motor01" && (
-            <>
-              {renderInput(
-                "Linha (A)",
-                motorLinhaA01,
-                setMotorLinhaA01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Linha (B)",
-                motorLinhaB01,
-                setMotorLinhaB01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1000 RPM",
-                motorCargaNominal01,
-                setMotorCargaNominal01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1800 RPM",
-                motorCargaNominal1800_01,
-                setMotorCargaNominal1800_01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1000 RPM",
-                motorCargaEstanquiedade01,
-                setMotorCargaEstanquiedade01,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1800 RPM",
-                motorCargaEstanquiedade1800_01,
-                setMotorCargaEstanquiedade1800_01,
-                false,
-                "numeric"
-              )}
-            </>
-          )}
-
-          {motorSelecionado === "motor02" && (
-            <>
-              {renderInput(
-                "Linha (A)",
-                motorLinhaA02,
-                setMotorLinhaA02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Linha (B)",
-                motorLinhaB02,
-                setMotorLinhaB02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1000 RPM",
-                motorCargaNominal02,
-                setMotorCargaNominal02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1800 RPM",
-                motorCargaNominal1800_02,
-                setMotorCargaNominal1800_02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1000 RPM",
-                motorCargaEstanquiedade02,
-                setMotorCargaEstanquiedade02,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1800 RPM",
-                motorCargaEstanquiedade1800_02,
-                setMotorCargaEstanquiedade1800_02,
-                false,
-                "numeric"
-              )}
-            </>
-          )}
-
-          {motorSelecionado === "motor03" && (
-            <>
-              {renderInput(
-                "Linha (A)",
-                motorLinhaA03,
-                setMotorLinhaA03,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Linha (B)",
-                motorLinhaB03,
-                setMotorLinhaB03,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1000 RPM",
-                motorCargaNominal03,
-                setMotorCargaNominal03,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1800 RPM",
-                motorCargaNominal1800_03,
-                setMotorCargaNominal1800_03,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1000 RPM",
-                motorCargaEstanquiedade03,
-                setMotorCargaEstanquiedade03,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1800 RPM",
-                motorCargaEstanquiedade1800_03,
-                setMotorCargaEstanquiedade1800_03,
-                false,
-                "numeric"
-              )}
-            </>
-          )}
-
-          {motorSelecionado === "motor04" && (
-            <>
-              {renderInput(
-                "Linha (A)",
-                motorLinhaA04,
-                setMotorLinhaA04,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Linha (B)",
-                motorLinhaB04,
-                setMotorLinhaB04,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1000 RPM",
-                motorCargaNominal04,
-                setMotorCargaNominal04,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Nominal 1800 RPM",
-                motorCargaNominal1800_04,
-                setMotorCargaNominal1800_04,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1000 RPM",
-                motorCargaEstanquiedade04,
-                setMotorCargaEstanquiedade04,
-                false,
-                "numeric"
-              )}
-              {renderInput(
-                "Carga Estanquiedade 1800 RPM",
-                motorCargaEstanquiedade1800_04,
-                setMotorCargaEstanquiedade1800_04,
-                false,
-                "numeric"
-              )}
-            </>
-          )}
-
-          <Text style={styles.section}>🧠 Diagnóstico</Text>
-
-          {renderInput("Observações", observacoes, setObservacoes, true)}
-          {renderInput("Conclusões", conclusoes, setConclusoes, true)}
-
-          <Text style={styles.section}>👨‍🔧 Responsável Técnico</Text>
-          {renderInput("Mecânico Responsável", mecanico, setMecanico)}
-          {renderInput(
-            "Responsável Técnico",
-            responsavelTecnico,
-            setResponsavelTecnico
-          )}
-
-          <TouchableOpacity style={styles.button} onPress={gerarPDF}>
-            <Text style={styles.buttonText}>📄 Gerar Relatório PDF</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      <>
+        <Text style={styles.label}>{label}</Text>
+        {isMasked ? (
+          <MaskedTextInput
+            type="custom"
+            options={maskOptions}
+            value={value}
+            onChangeText={setValue}
+            placeholder={`Digite ${label.toLowerCase()}`}
+            keyboardType={keyboardType}
+            style={[styles.input, multiline && styles.textArea]}
+          />
+        ) : (
+          <TextInput
+            style={[styles.input, multiline && styles.textArea]}
+            value={value}
+            onChangeText={(text) => setValue(mask ? mask(text) : text)}
+            placeholder={`Digite ${label.toLowerCase()}`}
+            keyboardType={keyboardType}
+            multiline={multiline}
+          />
+        )}
+      </>
     );
-  
+  };
+
+  const renderPicker = (label, value, setValue, options) => (
+    <>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.pickerContainer}>
+        <Picker
+          selectedValue={value}
+          onValueChange={(itemValue) => setValue(itemValue)}
+          style={styles.picker}
+        >
+          <Picker.Item label="Selecione..." value="" />
+          {options.map((opt, index) => (
+            <Picker.Item key={index} label={opt} value={opt} />
+          ))}
+        </Picker>
+      </View>
+    </>
+  );
+  const maskOptions =
+    tipoDocumento === "cpf"
+      ? { mask: "999.999.999-99" }
+      : { mask: "99.999.999/9999-99" };
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+    >
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.section}>📅 Informações Gerais</Text>
+        {renderInput(
+          "Data",
+          data,
+          setData,
+          false,
+          "numeric",
+          null,
+          {},
+          formatarDataInput
+        )}
+        {renderInput("O.S. B", osB, setOsB, false, "numeric")}
+        {renderInput("O.S. M", osM, setOsM, false, "numeric")}
+
+        <Text style={styles.section}>👤 Dados do Cliente</Text>
+
+        {renderInput("Nome", cliente, setCliente)}
+        {renderInput("Endereço", endereco, setEndereco)}
+        {renderInput(
+          "Telefone",
+          telefone,
+          setTelefone,
+          false,
+          "numeric",
+          null,
+          {},
+          formatarTelefone
+        )}
+        {!validarTelefone(telefone) && telefone.length > 0 && (
+          <Text style={{ color: "red", marginBottom: 10 }}>
+            Telefone inválido
+          </Text>
+        )}
+
+        <Text style={styles.label}>Tipo de Documento:</Text>
+        <View style={styles.pickerContainer}>
+          <Picker
+            selectedValue={tipoDocumento}
+            onValueChange={(value) => setTipoDocumento(value)}
+            style={styles.picker}
+          >
+            <Picker.Item label="CPF" value="cpf" />
+            <Picker.Item label="CNPJ" value="cnpj" />
+          </Picker>
+          <Ionicons
+            name="chevron-down"
+            size={20}
+            color="#666"
+            style={styles.icon}
+          />
+        </View>
+
+        {renderInput(
+          "CPF/CNPJ",
+          cnpjCpf,
+          setCnpjCpf,
+          false,
+          "numeric",
+          null,
+          {},
+          tipoDocumento === "cpf" ? formatarCPF : formatarCNPJ
+        )}
+        {tipoDocumento === "cpf" &&
+          !validarCPF(cnpjCpf) &&
+          cnpjCpf.length > 0 && (
+            <Text style={{ color: "red", marginBottom: 10 }}>CPF inválido</Text>
+          )}
+        {tipoDocumento === "cnpj" &&
+          !validarCNPJ(cnpjCpf) &&
+          cnpjCpf.length > 0 && (
+            <Text style={{ color: "red", marginBottom: 10 }}>
+              CNPJ inválido
+            </Text>
+          )}
+
+        {renderInput("E-mail", email, setEmail)}
+
+        <Text style={styles.section}>🛠️ Dados do Equipamento</Text>
+        {renderInput("Equipamento", equipamento, setEquipamento)}
+        {renderInput("Fabricante", fabricante, setFabricante)}
+        {renderInput("Modelo", modelo, setModelo)}
+        {renderInput("Ano", ano, setAno, false, "numeric")}
+        {renderInput("Frota", frota, setFrota, false, "numeric")}
+        {renderInput("Horímetro", horimetro, setHorimetro, false, "numeric")}
+
+        <Text style={styles.label}>Selecionar Bomba:</Text>
+        <View style={styles.pickerContainer}>
+          <Picker
+            selectedValue={bombaSelecionada}
+            onValueChange={(value) => setBombaSelecionada(value)}
+            style={styles.picker}
+          >
+            <Picker.Item label="Bomba 01" value="bomba01" />
+            <Picker.Item label="Bomba 02" value="bomba02" />
+          </Picker>
+          <Ionicons
+            name="chevron-down"
+            size={20}
+            color="#666"
+            style={styles.icon}
+          />
+        </View>
+
+        <View style={styles.sectionRow}>
+          <Image
+            source={require("../assets/emojis.com bomba-hidráulica.png")}
+            style={styles.emoji}
+          />
+          <Text style={styles.section}>
+            {bombaSelecionada === "bomba01" ? "Bomba 01" : "Bomba 02"}
+          </Text>
+        </View>
+
+        {bombaSelecionada === "bomba01" ? (
+          <>
+            {renderInput("Linha (A)", linhaA01, setLinhaA01, false, "numeric")}
+            {renderInput("Linha (B)", linhaB01, setLinhaB01, false, "numeric")}
+            {renderPicker("Neutro", neutro01, setNeutro01, ["Ok", "Não"])}
+            {renderInput(
+              "Carga Nominal 1000 RPM",
+              cargaNominal01,
+              setCargaNominal01,
+              false,
+              "numeric"
+            )}
+
+            {renderInput(
+              "Carga Estanquiedade 1000 RPM",
+              cargaEstanquiedade01,
+              setCargaEstanquiedade01,
+              false,
+              "numeric"
+            )}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga1}%`}
+                editable={false}
+              />
+            </View>
+
+            {renderInput(
+              "Carga Nominal 1800 RPM",
+              cargaNominal1800_01,
+              setCargaNominal1800_01,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1800 RPM",
+              cargaEstanquiedade1800_01,
+              setCargaEstanquiedade1800_01,
+              false,
+              "numeric"
+            )}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga2}%`}
+                editable={false}
+              />
+            </View>
+          </>
+        ) : (
+          <>
+            {renderInput("Linha (A)", linhaA02, setLinhaA02, false, "numeric")}
+            {renderInput("Linha (B)", linhaB02, setLinhaB02, false, "numeric")}
+            {renderPicker("Neutro", neutro02, setNeutro02, ["Ok", "Não"])}
+            {renderInput(
+              "Carga Nominal 1000 RPM",
+              cargaNominal02,
+              setCargaNominal02,
+              false,
+              "numeric"
+            )}
+
+            {renderInput(
+              "Carga Estanquiedade 1000 RPM",
+              cargaEstanquiedade02,
+              setCargaEstanquiedade02,
+              false,
+              "numeric"
+            )}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga3}%`}
+                editable={false}
+              />
+            </View>
+
+            {renderInput(
+              "Carga Nominal 1800 RPM",
+              cargaNominal1800_02,
+              setCargaNominal1800_02,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1800 RPM",
+              cargaEstanquiedade1800_02,
+              setCargaEstanquiedade1800_02,
+              false,
+              "numeric"
+            )}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga4}%`}
+                editable={false}
+              />
+            </View>
+          </>
+        )}
+
+        <Text style={styles.label}>Selecionar Motor:</Text>
+        <View style={styles.pickerContainer}>
+          <Picker
+            selectedValue={motorSelecionado}
+            onValueChange={(value) => setMotorSelecionado(value)}
+            style={styles.picker}
+          >
+            <Picker.Item label="Motor 01" value="motor01" />
+            <Picker.Item label="Motor 02" value="motor02" />
+            <Picker.Item label="Motor 03" value="motor03" />
+            <Picker.Item label="Motor 04" value="motor04" />
+          </Picker>
+          <Ionicons
+            name="chevron-down"
+            size={20}
+            color="#666"
+            style={styles.icon}
+          />
+        </View>
+
+        <View style={styles.sectionRow}>
+          <Image
+            source={require("../assets/Hydraulic Motor.jpg")}
+            style={styles.emoji}
+          />
+          <Text style={styles.section}>
+            {motorSelecionado.replace("motor", "Motor ")}
+          </Text>
+        </View>
+
+        {motorSelecionado === "motor01" && (
+          <>
+            {renderInput(
+              "Linha (A)",
+              motorLinhaA01,
+              setMotorLinhaA01,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Linha (B)",
+              motorLinhaB01,
+              setMotorLinhaB01,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Nominal 1000 RPM",
+              motorCargaNominal01,
+              setMotorCargaNominal01,
+              false,
+              "numeric"
+            )}
+            
+            {renderInput(
+              "Carga Estanquiedade 1000 RPM",
+              motorCargaEstanquiedade01,
+              setMotorCargaEstanquiedade01,
+              false,
+              "numeric"
+            )}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga5}%`}
+                editable={false}
+              />
+            </View>
+
+            {renderInput(
+              "Carga Nominal 1800 RPM",
+              motorCargaNominal1800_01,
+              setMotorCargaNominal1800_01,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1800 RPM",
+              motorCargaEstanquiedade1800_01,
+              setMotorCargaEstanquiedade1800_01,
+              false,
+              "numeric"
+            )}
+              <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga6}%`}
+                editable={false}
+              />
+            </View>
+          </>
+        )}
+
+        {motorSelecionado === "motor02" && (
+          <>
+            {renderInput(
+              "Linha (A)",
+              motorLinhaA02,
+              setMotorLinhaA02,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Linha (B)",
+              motorLinhaB02,
+              setMotorLinhaB02,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Nominal 1000 RPM",
+              motorCargaNominal02,
+              setMotorCargaNominal02,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1000 RPM",
+              motorCargaEstanquiedade02,
+              setMotorCargaEstanquiedade02,
+              false,
+              "numeric"
+            )}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga7}%`}
+                editable={false}
+              />
+            </View>
+
+            {renderInput(
+              "Carga Nominal 1800 RPM",
+              motorCargaNominal1800_02,
+              setMotorCargaNominal1800_02,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1800 RPM",
+              motorCargaEstanquiedade1800_02,
+              setMotorCargaEstanquiedade1800_02,
+              false,
+              "numeric"
+            )}
+
+               <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga8}%`}
+                editable={false}
+              />
+            </View>
+          </>
+        )}
+
+        {motorSelecionado === "motor03" && (
+          <>
+            {renderInput(
+              "Linha (A)",
+              motorLinhaA03,
+              setMotorLinhaA03,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Linha (B)",
+              motorLinhaB03,
+              setMotorLinhaB03,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Nominal 1000 RPM",
+              motorCargaNominal03,
+              setMotorCargaNominal03,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1000 RPM",
+              motorCargaEstanquiedade03,
+              setMotorCargaEstanquiedade03,
+              false,
+              "numeric"
+            )}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga9}%`}
+                editable={false}
+              />
+            </View>
+
+             {renderInput(
+              "Carga Nominal 1800 RPM",
+              motorCargaNominal1800_03,
+              setMotorCargaNominal1800_03,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1800 RPM",
+              motorCargaEstanquiedade1800_03,
+              setMotorCargaEstanquiedade1800_03,
+              false,
+              "numeric"
+            )}
+             <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga10}%`}
+                editable={false}
+              />
+            </View>
+          </>
+        )}
+
+        {motorSelecionado === "motor04" && (
+          <>
+            {renderInput(
+              "Linha (A)",
+              motorLinhaA04,
+              setMotorLinhaA04,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Linha (B)",
+              motorLinhaB04,
+              setMotorLinhaB04,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Nominal 1000 RPM",
+              motorCargaNominal04,
+              setMotorCargaNominal04,
+              false,
+              "numeric"
+            )}
+           
+            {renderInput(
+              "Carga Estanquiedade 1000 RPM",
+              motorCargaEstanquiedade04,
+              setMotorCargaEstanquiedade04,
+              false,
+              "numeric"
+            )}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1000 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga11}%`}
+                editable={false}
+              />
+            </View>
+             {renderInput(
+              "Carga Nominal 1800 RPM",
+              motorCargaNominal1800_04,
+              setMotorCargaNominal1800_04,
+              false,
+              "numeric"
+            )}
+            {renderInput(
+              "Carga Estanquiedade 1800 RPM",
+              motorCargaEstanquiedade1800_04,
+              setMotorCargaEstanquiedade1800_04,
+              false,
+              "numeric"
+            )}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Eficiência Média a 1800 RPM</Text>
+              <TextInput
+                style={styles.input}
+                value={`${porcentagemCarga12}%`}
+                editable={false}
+              />
+            </View>
+          </>
+        )}
+
+        <Text style={styles.section}>🧠 Diagnóstico</Text>
+
+        {renderInput("Observações", observacoes, setObservacoes, true)}
+        {renderInput("Conclusões", conclusoes, setConclusoes, true)}
+
+        <Text style={styles.section}>👨‍🔧 Responsável Técnico</Text>
+        {renderInput("Mecânico Responsável", mecanico, setMecanico)}
+        {renderInput(
+          "Responsável Técnico",
+          responsavelTecnico,
+          setResponsavelTecnico
+        )}
+
+        <TouchableOpacity style={styles.button} onPress={gerarPDF}>
+          <Text style={styles.buttonText}>📄 Gerar Relatório PDF</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
 };
 
 const styles = StyleSheet.create({
@@ -1452,10 +1564,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 4,
     color: "#333",
+    fontWeight: "bold",
   },
   input: {
     borderWidth: 2,
-    borderColor: "#ccc",
+    borderColor: "#6c79e9ff",
     borderRadius: 6,
     padding: 10,
     marginBottom: 12,
@@ -1467,7 +1580,7 @@ const styles = StyleSheet.create({
   },
   pickerContainer: {
     borderWidth: 2,
-    borderColor: "#ccc",
+    borderColor: "#d17e7eff",
     borderRadius: 6,
     marginBottom: 12,
     backgroundColor: "#fff",
@@ -1501,7 +1614,6 @@ const styles = StyleSheet.create({
     height: 24,
     marginRight: 8,
   },
-
 });
 
 export default RelatorioPulverizador;
