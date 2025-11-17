@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Platform,
   KeyboardAvoidingView,
   View,
   Text,
@@ -35,6 +36,7 @@ import { getFirestore, collection, addDoc } from "firebase/firestore";
 
 const storage = getStorage();
 const firestore = getFirestore();
+const isWeb = Platform.OS === 'web';
 
 const GerarRelatorio = () => {
   const formatarData = (text) => {
